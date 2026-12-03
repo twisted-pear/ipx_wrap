@@ -7,34 +7,68 @@
 
 enum cb_mark {
 	CB_MARK_NONE = 0, /* used to clear any mark */
-	IPX_TO_IPV6_REINJECT_MARK = 0x47744701, /* The egress interface program
-						   marks constructed IPv6
-						   Neighbor Advertisements with
-						   this before reinjecting them
-						   into the ingress path. The
-						   ingress interface program is
-						   expected to let these
-						   packets pass through. */
-	IPX_TO_IPV6UDP_REINJECT_MARK, /* After wrapping an IPX packet in IPv6
-					 and UDP, the ingress interface program
-					 reinjects it into the ingress path. A
-					 packet marked with this has to be
-					 allowed to pass through the ingress
-					 interface program. */
-	SPX_TO_SCTP_MARK, /* If the SPX state machine creates an SCTP packet
-			     (either by reflecting an SCTP packet or by passing
-			     along a modified SPX packet), it is marked with
-			     this. The ingress interface program is expected to
-			     let these packets pass through. */
-	SPX_INGRESS_MARK, /* If an incoming SPX packet can be matched to an SPX
-			     connection, it is marked with this in the ingress
-			     path and also has the connection key attached. */
-	SCTP_HEAD_REINJECT_MARK /* Set in the egress path, indicates that this
-				   is a reinjected SCTP packet. Required to
-				   match split up SCTP chunks to an SPX
-				   connection. The connection key is attached
-				   if this is set. */
+	CB_MARK_BASE = 0x47744700,
+	CB_MARK_F_IGN_INGRESS = (1 << 0), /* ignore this packet on interface
+					     ingress */
+	CB_MARK_F_IGN_EGRESS = (1 << 1), /* ignore this packet on interface
+					    egress */
+	CB_MARK_F_IGN_DEMUX = (1 << 2), /* ignore this packet on local
+					   reception */
+	CB_MARK_F_IGN_MUX = (1 << 3), /* ignore this packet on local
+					 transmission */
+	CB_MARK_F_HAS_SPX_CONN = (1 << 4), /* this packet has already been
+					      matched to an SPX connection, the
+					      connection key is attached */
+	CB_MARK_F_REINJECTED_INGRESS = (1 << 5), /* this packet has been
+						    reinjected into the ingress
+						    path */
+	CB_MARK_F_REINJECTED_EGRESS = (1 << 6), /* this packet has been
+						   reinjected into the egress
+						   path */
+	IPX_TO_IPV6_REINJECT_MARK = (CB_MARK_BASE | CB_MARK_F_IGN_INGRESS |
+			CB_MARK_F_IGN_DEMUX | CB_MARK_F_REINJECTED_INGRESS),
+					/* The egress interface program marks
+					   constructed IPv6 Neighbor
+					   Advertisements with this before
+					   reinjecting them into the ingress
+					   path. The ingress interface program
+					   is expected to let these packets
+					   pass through. */
+	IPX_TO_IPV6UDP_REINJECT_MARK = (CB_MARK_BASE | CB_MARK_F_IGN_INGRESS |
+			CB_MARK_F_REINJECTED_INGRESS),
+					/* After wrapping an IPX packet in IPv6
+					   and UDP, the ingress interface
+					   program reinjects it into the
+					   ingress path. A packet marked with
+					   this has to be allowed to pass
+					   through the ingress interface
+					   program. */
+	SPX_TO_SCTP_MARK = (CB_MARK_BASE | CB_MARK_F_IGN_INGRESS |
+			CB_MARK_F_IGN_DEMUX | CB_MARK_F_REINJECTED_INGRESS),
+					/* If the SPX state machine creates an
+					   SCTP packet (either by reflecting an
+					   SCTP packet or by passing along a
+					   modified SPX packet), it is marked
+					   with this. The ingress interface
+					   program is expected to let these
+					   packets pass through. */
+	SPX_INGRESS_MARK = (CB_MARK_BASE | CB_MARK_F_HAS_SPX_CONN),
+					/* If an incoming SPX packet can be
+					   matched to an SPX connection, it is
+					   marked with this in the ingress path
+					   and also has the connection key
+					   attached. */
+	SCTP_HEAD_REINJECT_MARK = (CB_MARK_BASE | CB_MARK_F_HAS_SPX_CONN |
+			CB_MARK_F_REINJECTED_EGRESS)
+					/* Set in the egress path, indicates
+					   that this is a reinjected SCTP
+					   packet. Required to match split up
+					   SCTP chunks to an SPX connection.
+					   The connection key is attached if
+					   this is set. */
 };
+
+#define IS_CB_MARKED(mark) ((mark & CB_MARK_BASE) == CB_MARK_BASE)
 
 struct bpf_cb_mark_info {
 	union {
@@ -319,6 +353,22 @@ static __always_inline int mark_and_pass_through(struct __sk_buff *skb, enum
 {
 	set_mark(skb, mark);
 	return TC_ACT_UNSPEC;
+}
+
+static __always_inline bool ignore_skb(const struct __sk_buff *skb, enum
+		cb_mark where)
+{
+	enum cb_mark cb_mark = ((struct bpf_cb_mark_info *)
+			&(skb->cb[0]))->mark;
+	if (!IS_CB_MARKED(cb_mark)) {
+		return false;
+	}
+
+	if ((cb_mark & where) != 0) {
+		return true;
+	}
+
+	return false;
 }
 
 #endif /* __IPX_WRAP_COMMON_KERN_H__ */

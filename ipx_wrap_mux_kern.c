@@ -108,6 +108,10 @@ static bool __always_inline is_to_managed_sock(struct __sk_buff *skb, struct
 SEC("tc/ingress")
 int ipx_wrap_demux(struct __sk_buff *skb)
 {
+	if (ignore_skb(skb, CB_MARK_F_IGN_DEMUX)) {
+		return TC_ACT_UNSPEC;
+	}
+
 	void *data_end = (void *)(long)skb->data_end;
 	void *data = (void *)(long)skb->data;
 
@@ -355,6 +359,10 @@ int ipx_wrap_demux(struct __sk_buff *skb)
 SEC("tc/egress")
 int ipx_wrap_mux(struct __sk_buff *skb)
 {
+	if (ignore_skb(skb, CB_MARK_F_IGN_MUX)) {
+		return TC_ACT_UNSPEC;
+	}
+
 	struct bpf_sock *client_sock = skb->sk;
 
 	/* no source socket, do nothing */

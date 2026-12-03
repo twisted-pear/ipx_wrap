@@ -391,19 +391,6 @@ static __always_inline void fill_incoming_ipx_nets(struct ipxhdr *ipxh, __be32
 	}
 }
 
-static __always_inline bool is_reinjected(struct __sk_buff *skb)
-{
-	enum cb_mark cb_mark = ((struct bpf_cb_mark_info *)
-			&(skb->cb[0]))->mark;
-	if (cb_mark == IPX_TO_IPV6_REINJECT_MARK || cb_mark ==
-			IPX_TO_IPV6UDP_REINJECT_MARK || cb_mark ==
-			SPX_TO_SCTP_MARK) {
-		return true;
-	}
-
-	return false;
-}
-
 static __always_inline bool is_loopback(const struct ethhdr *eth, const struct
 		ipxhdr *ipxh, __be32 if_net)
 {
@@ -426,7 +413,7 @@ SEC("tc/ingress")
 int ipx_wrap_in(struct __sk_buff *ctx)
 {
 	/* packet was already processed and reinjected, just accept */
-	if (is_reinjected(ctx)) {
+	if (ignore_skb(ctx, CB_MARK_F_IGN_INGRESS)) {
 		return TC_ACT_UNSPEC;
 	}
 
@@ -506,6 +493,10 @@ int ipx_wrap_in(struct __sk_buff *ctx)
 SEC("tc/egress")
 int ipx_wrap_out(struct __sk_buff *ctx)
 {
+	if (ignore_skb(ctx, CB_MARK_F_IGN_EGRESS)) {
+		return TC_ACT_UNSPEC;
+	}
+
 	__u32 ifidx = ctx->ifindex;
 	if (ifidx == 0) {
 		return TC_ACT_SHOT;

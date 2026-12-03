@@ -428,6 +428,10 @@ struct {
 SEC("tc/ingress")
 int ipx_wrap_spx_demux(struct __sk_buff *skb)
 {
+	if (ignore_skb(skb, CB_MARK_F_IGN_DEMUX)) {
+		return TC_ACT_UNSPEC;
+	}
+
 	void *data_end = (void *)(long)skb->data_end;
 	void *data = (void *)(long)skb->data;
 
@@ -536,6 +540,10 @@ int ipx_wrap_spx_demux(struct __sk_buff *skb)
 SEC("tc/egress")
 int ipx_wrap_spx_mux(struct __sk_buff *skb)
 {
+	if (ignore_skb(skb, CB_MARK_F_IGN_MUX)) {
+		return TC_ACT_UNSPEC;
+	}
+
 	struct spx_conn_key conn_key;
 	if (!fill_conn_key(skb, &conn_key)) {
 		return TC_ACT_UNSPEC;
