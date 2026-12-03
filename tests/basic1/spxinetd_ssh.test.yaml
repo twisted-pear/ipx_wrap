@@ -1,0 +1,38 @@
+include:
+  - ./network.yaml
+
+services:
+  spxtcp001:
+    image: ipx-host
+    network_mode: "service:ipxhost001"
+    depends_on:
+      ipxhost001:
+        condition: service_healthy
+    environment:
+      - SPXINETD_SOCK
+      - SPXTCP_PORT
+    command: /bin/sh -c "./spxtcp -v -6 -s 00000001.00dead000102.${SPXINETD_SOCK} 00000001.00dead000101.0000 ::1:${SPXTCP_PORT}"
+
+  spxinetd002:
+    image: ipx-host
+    network_mode: "service:ipxhost002"
+    depends_on:
+      ipxhost002:
+        condition: service_healthy
+    user: root
+    environment:
+      - SPXINETD_SOCK
+      - ROOT_PW
+    command: /bin/sh -c "echo '${ROOT_PW}' | passwd -s && ./spxinetd -v 00000001.00dead000102.${SPXINETD_SOCK} -- /usr/sbin/sshd -i -e -o 'PermitRootLogin=yes'"
+
+  test_runner:
+    image: ipx-host
+    network_mode: "service:ipxhost001"
+    depends_on:
+      spxtcp001:
+        condition: service_started
+      spxinetd002:
+        condition: service_started
+    environment:
+      - ROOT_PW
+    command: bats tests/basic1/spxinetd_ssh.bats
