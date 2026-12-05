@@ -14,6 +14,11 @@ static struct queued_ipx_msg *mk_pong(struct queued_ipx_msg *ping)
 	pong->addr = ping->addr;
 	pong->data_len = ping->data_len;
 
+	/* do not reply with a propagation packet */
+	if (pong->addr.sipx_type == PROP_PKT_TYPE) {
+		pong->addr.sipx_type = PING_PKT_TYPE;
+	}
+
 	struct ping_pkt *ping_pkt = (struct ping_pkt *) ping->data;
 	struct ping_pkt *pong_pkt = (struct ping_pkt *) pong->data;
 
