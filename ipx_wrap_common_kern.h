@@ -252,6 +252,18 @@ static __always_inline bool is_ipx_in_ipv6(struct ipv6hdr *ip6h, void
 	return true;
 }
 
+static __always_inline bool is_valid_prop_pkt(const struct ipxhdr *ipxh, void
+		*data_end)
+{
+	if (ipxh->type != PROP_PKT_TYPE) {
+		return false;
+	}
+
+	// TODO: check other properties as well here (length, tc etc.)
+
+	return true;
+}
+
 static __always_inline __s64 csum_del(__be32 *data, __u32 len, __s64 csum_diff)
 {
 	__u32 len_mult_4 = (len / 4) * 4;

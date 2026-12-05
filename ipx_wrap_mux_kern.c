@@ -43,6 +43,14 @@ struct {
 	__uint(map_flags, BPF_F_RDONLY_PROG);
 } ipx_wrap_mux_bind_entries_mc SEC(".maps");
 
+struct {
+	__uint(type, BPF_MAP_TYPE_ARRAY);
+	__type(key, __u32);
+	__type(value, __be32);
+	__uint(max_entries, 1);
+	__uint(map_flags, BPF_F_RDONLY_PROG);
+} ipx_wrap_mux_prefix SEC(".maps");
+
 static __always_inline bool csum_replace_with_zero_check(struct __sk_buff *skb,
 		__u32 csum_ofs, __s64 csum_diff)
 {
@@ -103,6 +111,110 @@ static bool __always_inline is_to_managed_sock(struct __sk_buff *skb, struct
 	}
 
 	return false;
+}
+
+SEC("tc/ingress")
+int ipx_wrap_demux_prop_clone(struct __sk_buff *skb)
+{
+	if (ignore_skb(skb, CB_MARK_F_IGN_DEMUX)) {
+		return TC_ACT_UNSPEC;
+	}
+
+	/* get the muxer's prefix */
+	__u32 prefix_key = 0;
+	__be32 *prefix_ptr = bpf_map_lookup_elem(&ipx_wrap_mux_prefix,
+			&prefix_key);
+	if (prefix_ptr == NULL) {
+		return TC_ACT_UNSPEC;
+	}
+
+	/* get the multicast address for propagation packets */
+	struct ipv6_eui64_addr prop_mcast;
+	__builtin_memcpy(&prop_mcast, IPV6_MCAST_PROP_TMPL, sizeof(struct
+				ipv6_eui64_addr));
+	prop_mcast.mcast_prefix = *prefix_ptr;
+
+	void *data_end = (void *)(long)skb->data_end;
+	void *data = (void *)(long)skb->data;
+
+	struct hdr_cursor cur;
+	cur.pos = data;
+
+	struct ethhdr *eth;
+	if (parse_ethhdr(&cur, data_end, &eth) < 0) {
+		return TC_ACT_UNSPEC;
+	}
+	if (bpf_ntohs(eth->h_proto) != ETH_P_IPV6) {
+		return TC_ACT_UNSPEC;
+	}
+
+	struct ipv6hdr *ip6h;
+	if (parse_ip6hdr(&cur, data_end, &ip6h) < 0) {
+		return TC_ACT_UNSPEC;
+	}
+	if (ip6h->nexthdr != IPPROTO_UDP) {
+		return TC_ACT_UNSPEC;
+	}
+
+	struct udphdr *udph;
+	if (parse_udphdr(&cur, data_end, &udph) < 0) {
+		return TC_ACT_UNSPEC;
+	}
+
+	/* we are only interested in our special IPX in IPv6-UDP packets */
+	if (!is_ipx_in_ipv6(ip6h, data_end)) {
+		return TC_ACT_UNSPEC;
+	}
+
+	/* and only if they are addressed to the prefix' multicast address */
+	if (__builtin_memcmp(&(ip6h->daddr), &prop_mcast, sizeof(struct
+					ipv6_eui64_addr)) != 0) {
+		return TC_ACT_UNSPEC;
+	}
+
+	/* clone the multicast packet, this copy is ignored by the muxer and is
+	 * passed along by multicast routing */
+	mark_clone_reinject_and_clear(skb, IPX_TO_IPV6_REINJECT_MARK);
+
+	/* revalidate the pointers */
+	data_end = (void *)(long)skb->data_end;
+	data = (void *)(long)skb->data;
+
+	eth = data;
+	ip6h = (void *) (eth + 1);
+	udph = (void *) (ip6h + 1);
+
+	if (udph + 1 > data_end) {
+		return TC_ACT_SHOT;
+	}
+
+	/* rewrite the packet such that it is not passed on by multicast
+	 * routing but is processed by the muxer */
+	__s64 csum_diff = csum_del((__be32 *) &(ip6h->daddr), sizeof(struct
+				ipv6_eui64_addr), 0);
+	if (csum_diff < 0) {
+		return TC_ACT_SHOT;
+	}
+
+	struct ipv6_eui64_addr *daddr6 = (struct ipv6_eui64_addr *)
+		&(ip6h->daddr);
+	__builtin_memcpy(daddr6, IPV6_MCAST_PROP_LOCAL_TMPL, sizeof(struct
+				ipv6_eui64_addr));
+	daddr6->mcast_prefix = *prefix_ptr;
+
+	csum_diff = csum_add((__be32 *) &(ip6h->daddr), sizeof(struct
+				ipv6_eui64_addr), csum_diff);
+	if (csum_diff < 0) {
+		return TC_ACT_SHOT;
+	}
+
+	__u32 csum_ofs = ((void *) &(udph->check)) - data;
+	/* insert the modified checksum */
+	if (!csum_replace_with_zero_check(skb, csum_ofs, csum_diff)) {
+		return TC_ACT_SHOT;
+	}
+
+	return mark_and_pass_through(skb, IPX_TO_IPV6UDP_REINJECT_MARK);
 }
 
 SEC("tc/ingress")

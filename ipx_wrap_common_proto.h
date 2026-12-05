@@ -14,7 +14,6 @@
 								    header
 								    trickery */
 
-
 enum ipxw_mux_msg_type {
 	IPXW_MUX_BIND_ACK = 0,
 	IPXW_MUX_BIND_ERR,

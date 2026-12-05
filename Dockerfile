@@ -5,6 +5,7 @@ RUN apt install -y iproute2 ethtool
 RUN apt install -y iputils-ping tcpdump procps netcat-openbsd ndisc6 socat bats bats-assert bats-file
 RUN apt install -y openssh-server openssh-client sshpass
 RUN apt install -y iperf3
+RUN apt install -y smcroute
 RUN useradd -u 1000 -m -s /bin/bash ipxuser
 COPY --exclude=tests/*/*.yaml . /home/ipxuser/ipx_wrap
 RUN chown -R ipxuser:ipxuser /home/ipxuser/ipx_wrap

@@ -12,6 +12,13 @@
 #	define bpf_htonl htonl
 #endif
 
+#define PROP_PKT_TYPE 0x14
+static const __u8 IPV6_MCAST_PROP_TMPL[16] = { 0xFF, 0x05, 0x00, 0x00, 0x00,
+	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
+static const __u8 IPV6_MCAST_PROP_LOCAL_TMPL[16] = { 0xFF, 0x02, 0x00, 0x00,
+	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+	0x00 };
+
 #define IPX_CSUM_NONE bpf_htons(0xFFFF)
 #define IPX_NET_LOCAL bpf_htonl(0x0)
 #define IPX_NET_ALL_ROUTES bpf_htonl(0xFFFFFFFF)
@@ -59,9 +66,20 @@ struct ipv6_eui64_addr {
 	__be32 prefix;
 	__be32 ipx_net;
 	__u8 ipx_node_fst[3];
-	__be16 fffe;
-	__u8 ipx_node_snd[3];
+	union {
+		struct {
+			__be16 fffe;
+			__u8 ipx_node_snd[3];
+		} __attribute__((packed));
+		struct {
+			__u8 ff;
+			__be32 mcast_prefix;
+		} __attribute__((packed));
+	};
 } __attribute__((packed));
+
+_Static_assert(sizeof(struct ipv6_eui64_addr) == 16,
+		"ipv6_eui64_addr size mismatch");
 
 struct spx_conn_key {
 	struct ipx_addr bind_addr;

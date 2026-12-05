@@ -118,6 +118,7 @@ struct if_prog_entry {
 	/* whether to keep the interface after the if-scan */
 	bool keep;
 	/* BPF links for the programs attached to the interface */
+	struct bpf_link *prop_clone_link;
 	struct bpf_link *ingress_link;
 	struct bpf_link *egress_link;
 	struct bpf_link *kspx_ingress_link;
@@ -1095,6 +1096,8 @@ static void remove_bpf_on_interface(struct if_prog_entry *pe)
 	HASH_DEL(ht_ifidx_to_if_prog, pe);
 
 	/* interface might already be gone, but still try this */
+	bpf_link__detach(pe->prop_clone_link);
+	bpf_link__destroy(pe->prop_clone_link);
 	bpf_link__detach(pe->ingress_link);
 	bpf_link__destroy(pe->ingress_link);
 	bpf_link__detach(pe->egress_link);
@@ -1127,6 +1130,13 @@ static struct if_prog_entry *install_bpf_on_interface(__u32 ifidx)
 
 	do {
 		pe->ifidx = ifidx;
+
+		pe->prop_clone_link = bpf_program__attach_tcx(
+				bpf_kern->progs.ipx_wrap_demux_prop_clone,
+				ifidx, NULL);
+		if (pe->prop_clone_link == NULL) {
+			break;
+		}
 
 		pe->kspx_ingress_link =
 			bpf_program__attach_tcx(bpf_spx_kern->progs.ipx_wrap_spx_demux,
@@ -1163,6 +1173,10 @@ static struct if_prog_entry *install_bpf_on_interface(__u32 ifidx)
 		return pe;
 	} while (0);
 
+	if (pe->prop_clone_link != NULL) {
+		bpf_link__detach(pe->prop_clone_link);
+		bpf_link__destroy(pe->prop_clone_link);
+	}
 	if (pe->ingress_link != NULL) {
 		bpf_link__detach(pe->ingress_link);
 		bpf_link__destroy(pe->ingress_link);
@@ -1959,7 +1973,7 @@ static int setup_timer(int epoll_fd)
 	return tmr;
 }
 
-static bool setup_bpf(void)
+static bool setup_bpf(__be32 prefix)
 {
 	/* load the muxer/demuxer bpf programs and maps */
 	bpf_kern = ipx_wrap_mux_kern__open_and_load();
@@ -1969,6 +1983,14 @@ static bool setup_bpf(void)
 	/* load the kernel SPX bpf programs and maps */
 	bpf_spx_kern = ipx_wrap_mux_spx_kern__open_and_load();
 	if (bpf_spx_kern == NULL) {
+		return false;
+	}
+
+	__u32 key = 0;
+	int err = bpf_map__update_elem(bpf_kern->maps.ipx_wrap_mux_prefix,
+			&key, sizeof(__u32), &prefix, sizeof(__be32), BPF_ANY);
+	if (err != 0) {
+		errno = -err;
 		return false;
 	}
 
@@ -1995,7 +2017,7 @@ int main(int argc, char **argv)
 	int ctrl_sock = -1;
 	int epoll_fd = -1;
 
-	if (!setup_bpf()) {
+	if (!setup_bpf(prefix)) {
 		perror("load BPF kernel objects");
 		cleanup_and_exit(NULL, epoll_fd, ctrl_sock, MUX_ERR_BPF);
 	}

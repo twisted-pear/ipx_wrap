@@ -347,14 +347,20 @@ static __always_inline void pack_ipx_in_ipv6(struct ipxhdr *ipxh, struct
 
 	struct ipv6_eui64_addr *daddr6 = (void *) &(newhdr->ip6h.daddr);
 
+	/* propagation packets are addressed to a special IPv6 multicast
+	 * address that is constructed from the prefix */
+	if (ipxh->type == PROP_PKT_TYPE) {
+		__builtin_memcpy(&(newhdr->ip6h.daddr), IPV6_MCAST_PROP_TMPL,
+				sizeof(newhdr->ip6h.daddr));
+		daddr6->mcast_prefix = ifcfg->prefix;
 	/* destination node is broadcast... */
-	if (__builtin_memcmp(ipxh->daddr.node, IPX_BCAST_NODE,
+	} else if (__builtin_memcmp(ipxh->daddr.node, IPX_BCAST_NODE,
 				sizeof(ipxh->daddr.node)) == 0) {
 		/* ...and our network is the destination network... */
 		if (daddr6->ipx_net == ifcfg->network) {
 			/* ...send the packet to the all nodes multicast addr
 			 * instead */
-			__builtin_memcpy(&newhdr->ip6h.daddr,
+			__builtin_memcpy(&(newhdr->ip6h.daddr),
 					IPV6_MCAST_ALL_NODES,
 					sizeof(newhdr->ip6h.daddr));
 		}
@@ -451,7 +457,14 @@ int ipx_wrap_in(struct __sk_buff *ctx)
 		return TC_ACT_SHOT;
 	}
 
-	fill_incoming_ipx_nets(ipxh, ifcfg->network);
+	/* drop invalid propagation packets */
+	if (ipxh->type == PROP_PKT_TYPE) {
+		if (!is_valid_prop_pkt(ipxh, data_end)) {
+			return TC_ACT_SHOT;
+		}
+	} else {
+		fill_incoming_ipx_nets(ipxh, ifcfg->network);
+	}
 
 	/* back up the ethernet header */
 	struct ethhdr eth_backup;
@@ -540,17 +553,44 @@ int ipx_wrap_out(struct __sk_buff *ctx)
 		return mark_and_reinject(ctx, IPX_TO_IPV6_REINJECT_MARK);
 	}
 
+	struct udphdr *udph = NULL;
+	if (parse_udphdr(&cur, data_end, &udph) < 0) {
+		return TC_ACT_SHOT;
+	}
+
+	struct ipv6_eui64_addr mcast_prop;
+	__builtin_memcpy(&mcast_prop, IPV6_MCAST_PROP_TMPL, sizeof(struct
+				ipv6_eui64_addr));
+	mcast_prop.mcast_prefix = ifcfg->prefix;
+
 	struct ipv6_eui64_addr *daddr6 = (void *) &ip6h->daddr;
 	struct ipv6_eui64_addr *saddr6 = (void *) &ip6h->saddr;
 
+	/* check if this is a propagation packet */
+	bool is_prop = false;
+	if (__builtin_memcmp(&mcast_prop, daddr6, sizeof(struct
+					ipv6_eui64_addr)) == 0) {
+		struct ipxhdr *ipxh = NULL;
+		if (parse_ipxhdr(&cur, data_end, &ipxh) == PROP_PKT_TYPE) {
+			is_prop = is_valid_prop_pkt(ipxh, data_end);
+		}
+	}
+
 	/* discard packets from another prefix */
-	if (daddr6->prefix != ifcfg->prefix || saddr6->prefix != ifcfg->prefix)
+	if ((daddr6->prefix != ifcfg->prefix && !is_prop) || saddr6->prefix !=
+			ifcfg->prefix)
 	{
 		return TC_ACT_SHOT;
 	}
 
 	/* set the Ethernet protocol to IPX */
 	eth->h_proto = bpf_htons(ETH_P_IPX);
+
+	/* we want propagation packets to go to the broadcast Ethernet address,
+	 * even though the kernel will use a multicast address */
+	if (is_prop) {
+		__builtin_memset(eth->h_dest, 0xFF, ETH_ALEN);
+	}
 
 	/* Linux won't allow us to make the packet shorter than the protocol
 	 * (IPv4 or IPv6) header, so we first convert to IPv4 so that we can
@@ -583,11 +623,12 @@ int ipx_wrap_out(struct __sk_buff *ctx)
 		ipxh->tc++;
 
 		/* ... and the packet is destined towards the broadcast address
-		 * of this interface */
+		 * of this interface and is not a propagation packet */
 		if (ipxh->daddr.net == ifcfg->network &&
 				__builtin_memcmp(ipxh->daddr.node,
 					IPX_BCAST_NODE,
-					sizeof(ipxh->daddr.node)) == 0) {
+					sizeof(ipxh->daddr.node)) == 0 &&
+				!is_prop) {
 			/* then also loop it back into this interface */
 			mark_clone_reinject_and_clear(ctx, CB_MARK_NONE);
 		}
