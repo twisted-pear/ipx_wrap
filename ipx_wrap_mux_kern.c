@@ -113,6 +113,34 @@ static bool __always_inline is_to_managed_sock(struct __sk_buff *skb, struct
 	return false;
 }
 
+static __always_inline __s64 adjust_header_lengths(struct ipv6hdr *ip6h, struct
+		udphdr *udph, __s32 len_diff, __s64 csum_diff)
+{
+	/* adjust the IPv6 payload length and the checksum */
+	csum_diff = csum_del((__be32 *) &(ip6h->payload_len),
+			sizeof(ip6h->payload_len), csum_diff);
+	if (csum_diff < 0) {
+		return csum_diff;
+	}
+	ip6h->payload_len = bpf_htons(bpf_ntohs(ip6h->payload_len) + len_diff);
+	csum_diff = csum_add((__be32 *) &(ip6h->payload_len),
+			sizeof(ip6h->payload_len), csum_diff);
+	if (csum_diff < 0) {
+		return csum_diff;
+	}
+
+	/* adjust the UDP length and checksum */
+	csum_diff = csum_del((__be32 *) &(udph->len), sizeof(udph->len),
+			csum_diff);
+	if (csum_diff < 0) {
+		return csum_diff;
+	}
+	udph->len = bpf_htons(bpf_ntohs(udph->len) + len_diff);
+	csum_diff = csum_add((__be32 *) &(udph->len), sizeof(udph->len),
+			csum_diff);
+	return csum_diff;
+}
+
 SEC("tc/ingress")
 int ipx_wrap_demux_prop_clone(struct __sk_buff *skb)
 {
@@ -352,13 +380,38 @@ int ipx_wrap_demux(struct __sk_buff *skb)
 	if (data_len + sizeof(struct udphdr) != bpf_ntohs(udph->len)) {
 		return TC_ACT_SHOT;
 	}
-	data_len -= sizeof(struct ipxhdr);
+	__s32 len_diff = sizeof(struct ipxhdr);
 
 	/* remove IPX header from checksum */
 	__s64 csum_diff = csum_del_ipxhdr(ipxh, 0);
 	if (csum_diff < 0) {
 		return TC_ACT_SHOT;
 	}
+
+	size_t net_list_len = sizeof(__be32) * IPX_PROP_TC_MAX;
+	bool is_prop = pkt_type == PROP_PKT_TYPE;
+	barrier_var(is_prop);
+	if (is_prop) {
+		/* remove the network list on a propagation packet from the
+		 * checksum */
+		__be32 *net_list = (void *) (ipxh + 1);
+		if (((void *) net_list) + net_list_len > data_end) {
+			return TC_ACT_SHOT;
+		}
+
+		csum_diff = csum_del(net_list, net_list_len, csum_diff);
+		if (csum_diff < 0) {
+			return TC_ACT_SHOT;
+		}
+
+		/* adjust the final data length */
+		if (data_len < sizeof(struct ipxhdr) + net_list_len) {
+			return TC_ACT_SHOT;
+		}
+		len_diff += net_list_len;
+	}
+
+	data_len -= len_diff;
 
 	/* set the hop limit to the transport control field of the IPX header
 	 * so that userspace can read it with IPV6_HOPLIMIT */
@@ -367,9 +420,14 @@ int ipx_wrap_demux(struct __sk_buff *skb)
 	/* direct reception, mangle the source IPv6 address and UDP port */
 	if (e->recv_direct) {
 		/* move the UDP header directly before the payload */
-		__builtin_memcpy(((void *) (mux_msg + 1)) - sizeof(struct
-					udphdr), udph, sizeof(struct udphdr));
-		udph = ((void *) (mux_msg + 1)) - sizeof(struct udphdr);
+		__builtin_memcpy(((void *) udph) + len_diff, udph,
+				sizeof(struct udphdr));
+		udph = ((void *) udph) + len_diff;
+
+		/* Explicitly reset mux_msg and ipxh. They don't exist for
+		 * direct reception */
+		mux_msg = NULL;
+		ipxh = NULL;
 
 		/* adjust the source IPv6 addr and update checksum */
 		csum_diff = csum_del((__be32 *) &(ip6h->saddr), sizeof(struct
@@ -404,34 +462,24 @@ int ipx_wrap_demux(struct __sk_buff *skb)
 			return TC_ACT_SHOT;
 		}
 
-		/* adjust the IPv6 payload length and update checksum */
-		csum_diff = csum_del((__be32 *) &(ip6h->payload_len),
-				sizeof(ip6h->payload_len), csum_diff);
-		if (csum_diff < 0) {
-			return TC_ACT_SHOT;
-		}
-		ip6h->payload_len = bpf_htons(data_len + sizeof(struct udphdr));
-		csum_diff = csum_add((__be32 *) &(ip6h->payload_len),
-				sizeof(ip6h->payload_len), csum_diff);
-		if (csum_diff < 0) {
-			return TC_ACT_SHOT;
-		}
-
-		/* adjust the UDP length and update checksum */
-		csum_diff = csum_del((__be32 *) &(udph->len),
-				sizeof(udph->len), csum_diff);
-		if (csum_diff < 0) {
-			return TC_ACT_SHOT;
-		}
-		udph->len = bpf_htons(data_len + sizeof(struct udphdr));
-		csum_diff = csum_add((__be32 *) &(udph->len),
-				sizeof(udph->len), csum_diff);
+		/* adjust the IPv6 payload UDP length and update checksum */
+		csum_diff = adjust_header_lengths(ip6h, udph, -len_diff,
+				csum_diff);
 		if (csum_diff < 0) {
 			return TC_ACT_SHOT;
 		}
 
 	/* indirect reception */
 	} else {
+		if (is_prop) {
+			/* move the UDP header directly before the payload */
+			__builtin_memmove(((void *) udph) + net_list_len, udph,
+					sizeof(struct udphdr));
+			udph = ((void *) udph) + net_list_len;
+			mux_msg = (void *) (udph + 1);
+			ipxh = &(mux_msg->ipxh);
+		}
+
 		/* clear the header so we can rewrite into a recv msg */
 		__builtin_memset(mux_msg, 0, sizeof(struct ipxw_mux_msg));
 
@@ -457,9 +505,15 @@ int ipx_wrap_demux(struct __sk_buff *skb)
 		return TC_ACT_SHOT;
 	}
 
-	/* shorten the packet when direct reception is enabled */
+	/* shorten the packet when direct reception is enabled or when we have
+	 * a propagation packet */
 	if (e->recv_direct) {
-		if (bpf_skb_adjust_room(skb, -((__s32)sizeof(struct ipxhdr)),
+		if (bpf_skb_adjust_room(skb, -len_diff, BPF_ADJ_ROOM_NET, 0) <
+				0) {
+			return TC_ACT_SHOT;
+		}
+	} else if (is_prop) {
+		if (bpf_skb_adjust_room(skb, -((__s32) net_list_len),
 					BPF_ADJ_ROOM_NET, 0) < 0) {
 			return TC_ACT_SHOT;
 		}
@@ -541,11 +595,17 @@ int ipx_wrap_mux(struct __sk_buff *skb)
 	bool is_direct = (bpf_ntohs(ip6_dummy_daddr->fffe) >> 8) ==
 		IPX_DIRECT_MARK;
 	if (is_direct) {
+		__u8 pkt_type = bpf_ntohs(ip6_dummy_daddr->fffe) & 0xFF;
+		size_t new_headers_len = sizeof(struct ipxhdr);
+		if (pkt_type == PROP_PKT_TYPE) {
+			new_headers_len += sizeof(__be32) * IPX_PROP_TC_MAX;
+		}
+
 		/* no xmit message exists, reconstruct destination and packet
 		 * type from IPv6 and UDP headers */
 
 		/* make room for the ipx header */
-		if (bpf_skb_adjust_room(skb, sizeof(struct ipxhdr),
+		if (bpf_skb_adjust_room(skb, new_headers_len,
 					BPF_ADJ_ROOM_NET, 0) < 0) {
 			return TC_ACT_SHOT;
 		}
@@ -559,20 +619,19 @@ int ipx_wrap_mux(struct __sk_buff *skb)
 		ip6h = ((void *) eth) + sizeof(struct ethhdr);
 		udph = ((void *) ip6h) + sizeof(struct ipv6hdr);
 		mux_msg = ((void *) udph) + sizeof(struct udphdr);
-		if (mux_msg + 1 > data_end) {
+		if (((void *) mux_msg) + new_headers_len > data_end) {
 			return TC_ACT_SHOT;
 		}
 		ip6_dummy_daddr = (struct ipv6_eui64_addr *) &(ip6h->daddr);
 		cur.pos = mux_msg;
 
 		/* copy the UDP header after the IPv6 header */
-		__builtin_memcpy(udph, ((void *) udph) + sizeof(struct ipxhdr),
+		__builtin_memcpy(udph, ((void *) udph) + new_headers_len,
 				sizeof(struct udphdr));
 
 		/* construct the mux msg */
 		mux_msg->type = IPXW_MUX_XMIT;
-		mux_msg->xmit.pkt_type = bpf_ntohs(ip6_dummy_daddr->fffe) &
-			0xFF;
+		mux_msg->xmit.pkt_type = pkt_type;
 		mux_msg->xmit.data_len = bpf_ntohs(udph->len) - sizeof(struct
 				udphdr);
 		struct ipx_addr *ipx_daddr = &(mux_msg->xmit.daddr);
@@ -585,31 +644,57 @@ int ipx_wrap_mux(struct __sk_buff *skb)
 				IPX_ADDR_NODE_BYTES / 2);
 		ipx_daddr->sock = udph->dest;
 
-		/* adjust the IPv6 payload length */
-		ip6h->payload_len = bpf_htons(bpf_ntohs(ip6h->payload_len) +
-				sizeof(struct ipxhdr));
-
-		/* adjust the UDP length and checksum */
-		csum_diff = csum_del((__be32 *) &(udph->len),
-				sizeof(udph->len), csum_diff);
+		/* adjust length fields in the IPv6 and UDP headers */
+		csum_diff = adjust_header_lengths(ip6h, udph, new_headers_len,
+				csum_diff);
 		if (csum_diff < 0) {
 			return TC_ACT_SHOT;
 		}
-		udph->len = bpf_htons(bpf_ntohs(udph->len) + sizeof(struct
-					ipxhdr));
-		csum_diff = csum_add((__be32 *) &(udph->len),
-				sizeof(udph->len), csum_diff);
-		if (csum_diff < 0) {
+	} else {
+		if (mux_msg + 1 > data_end) {
 			return TC_ACT_SHOT;
+		}
+
+		__u8 pkt_type = mux_msg->xmit.pkt_type;
+		if (pkt_type == PROP_PKT_TYPE) {
+			size_t net_list_len = sizeof(__be32) * IPX_PROP_TC_MAX;
+			/* make room for the network list */
+			if (bpf_skb_adjust_room(skb, net_list_len,
+						BPF_ADJ_ROOM_NET, 0) < 0) {
+				return TC_ACT_SHOT;
+			}
+			bpf_skb_pull_data(skb, 0);
+			/* adjust pointers and reverify */
+			data_end = (void *)(long)skb->data_end;
+			data = (void *)(long)skb->data;
+
+			eth = data;
+			ip6h = (void *) (eth + 1);
+			udph = (void *) (ip6h + 1);
+			mux_msg = (void *) (udph + 1);
+			__be32 *net_list = (void *) (mux_msg + 1);
+			if (((void *) net_list) + net_list_len > data_end) {
+				return TC_ACT_SHOT;
+			}
+			cur.pos = mux_msg;
+
+			/* copy the UDP header and mux_msg after the IPv6
+			 * header */
+			__builtin_memmove(udph, ((void *) udph) + net_list_len,
+					sizeof(struct udphdr) + sizeof(struct
+						ipxw_mux_msg));
+
+			/* adjust length fields in the IPv6 and UDP headers */
+			csum_diff = adjust_header_lengths(ip6h, udph,
+					net_list_len, csum_diff);
+			if (csum_diff < 0) {
+				return TC_ACT_SHOT;
+			}
 		}
 	}
 
 	if (bpf_ntohs(udph->len) < sizeof(struct udphdr) + sizeof(struct
 				ipxhdr)) {
-		return TC_ACT_SHOT;
-	}
-
-	if (cur.pos + sizeof(struct ipxw_mux_msg) > data_end) {
 		return TC_ACT_SHOT;
 	}
 
@@ -625,7 +710,28 @@ int ipx_wrap_mux(struct __sk_buff *skb)
 	if (mux_msg->type != IPXW_MUX_XMIT) {
 		return TC_ACT_SHOT;
 	}
+
 	size_t data_len = mux_msg->xmit.data_len;
+	/* initialize network list and add it to the checksum for propagation
+	 * packets */
+	if (mux_msg->xmit.pkt_type == PROP_PKT_TYPE) {
+		size_t net_list_len = sizeof(__be32) * IPX_PROP_TC_MAX;
+		__be32 *net_list = (void *) (mux_msg + 1);
+		if (((void *) net_list) + net_list_len > data_end) {
+			return TC_ACT_SHOT;
+		}
+
+		__builtin_memset(net_list, 0, net_list_len);
+
+		csum_diff = csum_add(net_list, net_list_len, csum_diff);
+		if (csum_diff < 0) {
+			return TC_ACT_SHOT;
+		}
+
+		data_len += net_list_len;
+	}
+
+	/* verify the data length fields */
 	if (data_len + sizeof(struct ipxhdr) + sizeof(struct udphdr) +
 			sizeof(struct ipv6hdr) + sizeof(struct ethhdr) !=
 			skb->len) {
@@ -677,7 +783,7 @@ int ipx_wrap_mux(struct __sk_buff *skb)
 
 	struct ipx_addr daddr = mux_msg->xmit.daddr;
 	__u8 pkt_type = mux_msg->xmit.pkt_type;
-	__u16 msg_len = mux_msg->xmit.data_len + sizeof(struct ipxhdr);
+	__u16 msg_len = data_len + sizeof(struct ipxhdr);
 
 	/* build the IPX header */
 	struct ipxhdr *ipx_msg = &(mux_msg->ipxh);

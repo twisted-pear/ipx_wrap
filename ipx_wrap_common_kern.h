@@ -98,6 +98,9 @@ _Static_assert(sizeof(struct bpf_cb_mark_info) == (sizeof(__u32) * 5),
 #define DBG_printk(...) bpf_printk(__VA_ARGS__)
 #endif
 
+#define IPX_TC_MAX 16
+#define IPX_PROP_TC_MAX 8
+
 struct hdr_cursor {
 	void *pos;
 };
@@ -259,7 +262,19 @@ static __always_inline bool is_valid_prop_pkt(const struct ipxhdr *ipxh, void
 		return false;
 	}
 
-	// TODO: check other properties as well here (length, tc etc.)
+	if (ipxh->tc > IPX_PROP_TC_MAX) {
+		return false;
+	}
+
+	if (bpf_ntohs(ipxh->pktlen) < (sizeof(struct ipxhdr) + (sizeof(__be32)
+					* IPX_PROP_TC_MAX))) {
+		return false;
+	}
+
+	if (((void *)(ipxh + 1)) + (sizeof(__be32) * IPX_PROP_TC_MAX) >
+			data_end) {
+		return false;
+	}
 
 	return true;
 }

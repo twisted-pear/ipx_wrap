@@ -17,7 +17,6 @@
 
 /* based on the maximum IPX TC when using RIP */
 #define IPV6_HOP_LIMIT_MAX 16
-#define IPX_TC_MAX 16
 
 #define IPX_MAX_PKTLEN (65535 - sizeof(struct udphdr)) /* this is the largest
 							  that will fit into a
@@ -462,6 +461,8 @@ int ipx_wrap_in(struct __sk_buff *ctx)
 		if (!is_valid_prop_pkt(ipxh, data_end)) {
 			return TC_ACT_SHOT;
 		}
+
+		// TODO: attach ingress network number
 	} else {
 		fill_incoming_ipx_nets(ipxh, ifcfg->network);
 	}
@@ -619,6 +620,18 @@ int ipx_wrap_out(struct __sk_buff *ctx)
 
 	/* if the packet did not originate on this host... */
 	if (ctx->ingress_ifindex != 0) {
+		/* do not forward propagation packets that already traversed 8
+		 * networks */
+		if (is_prop) {
+			if (ipxh->tc >= IPX_PROP_TC_MAX) {
+				return TC_ACT_SHOT;
+			}
+
+			// TODO: check ingress network against list
+			// TODO: insert ingress network into list
+			// TODO: check egress network against list
+		}
+
 		/* increase TC */
 		ipxh->tc++;
 
