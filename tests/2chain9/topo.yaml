@@ -1,0 +1,356 @@
+services:
+  hop0:
+    <<: *service-ipx-host-mux
+    networks:
+      core:
+        mac_address: 00:de:ad:ff:ff:00
+        ipv6_address: ${IPX_PREFIX}:0000:ffff:00de:adff:feff:ff00
+
+  hop1_1:
+    <<: *service-ipx-host-mux
+    networks:
+      core:
+        interface_name: tocore
+        mac_address: 00:de:ad:ff:ff:01
+        ipv6_address: ${IPX_PREFIX}:0000:ffff:00de:adff:feff:ff01
+      chain1_1:
+        interface_name: tochain
+        mac_address: 00:de:ad:00:80:01
+        ipv6_address: ${IPX_PREFIX}:0000:f080:00de:adff:fe00:8001
+  hop1_2:
+    <<: *service-ipx-host-mux
+    networks:
+      chain1_1:
+        interface_name: tocore
+        mac_address: 00:de:ad:00:80:02
+        ipv6_address: ${IPX_PREFIX}:0000:f080:00de:adff:fe00:8002
+      chain1_2:
+        interface_name: tochain
+        mac_address: 00:de:ad:00:40:01
+        ipv6_address: ${IPX_PREFIX}:0000:f040:00de:adff:fe00:4001
+  hop1_3:
+    <<: *service-ipx-host-mux
+    networks:
+      chain1_2:
+        interface_name: tocore
+        mac_address: 00:de:ad:00:40:02
+        ipv6_address: ${IPX_PREFIX}:0000:f040:00de:adff:fe00:4002
+      chain1_3:
+        interface_name: tochain
+        mac_address: 00:de:ad:00:20:01
+        ipv6_address: ${IPX_PREFIX}:0000:f020:00de:adff:fe00:2001
+  hop1_4:
+    <<: *service-ipx-host-mux
+    networks:
+      chain1_3:
+        interface_name: tocore
+        mac_address: 00:de:ad:00:20:02
+        ipv6_address: ${IPX_PREFIX}:0000:f020:00de:adff:fe00:2002
+      chain1_4:
+        interface_name: tochain
+        mac_address: 00:de:ad:00:10:01
+        ipv6_address: ${IPX_PREFIX}:0000:f010:00de:adff:fe00:1001
+  hop1_5:
+    <<: *service-ipx-host-mux
+    networks:
+      chain1_4:
+        interface_name: tocore
+        mac_address: 00:de:ad:00:10:02
+        ipv6_address: ${IPX_PREFIX}:0000:f010:00de:adff:fe00:1002
+      chain1_5:
+        interface_name: tochain
+        mac_address: 00:de:ad:00:08:01
+        ipv6_address: ${IPX_PREFIX}:0000:f008:00de:adff:fe00:0801
+  hop1_6:
+    <<: *service-ipx-host-mux
+    networks:
+      chain1_5:
+        interface_name: tocore
+        mac_address: 00:de:ad:00:08:02
+        ipv6_address: ${IPX_PREFIX}:0000:f008:00de:adff:fe00:0802
+      chain1_6:
+        interface_name: tochain
+        mac_address: 00:de:ad:00:04:01
+        ipv6_address: ${IPX_PREFIX}:0000:f004:00de:adff:fe00:0401
+  hop1_7:
+    <<: *service-ipx-host-mux
+    networks:
+      chain1_6:
+        interface_name: tocore
+        mac_address: 00:de:ad:00:04:02
+        ipv6_address: ${IPX_PREFIX}:0000:f004:00de:adff:fe00:0402
+      chain1_7:
+        interface_name: tochain
+        mac_address: 00:de:ad:00:02:01
+        ipv6_address: ${IPX_PREFIX}:0000:f002:00de:adff:fe00:0201
+  hop1_8:
+    <<: *service-ipx-host-mux
+    networks:
+      chain1_7:
+        interface_name: tocore
+        mac_address: 00:de:ad:00:02:02
+        ipv6_address: ${IPX_PREFIX}:0000:f002:00de:adff:fe00:0202
+      chain1_8:
+        interface_name: tochain
+        mac_address: 00:de:ad:00:01:01
+        ipv6_address: ${IPX_PREFIX}:0000:f001:00de:adff:fe00:0101
+  hop1_9:
+    <<: *service-ipx-host-mux
+    networks:
+      chain1_8:
+        interface_name: tocore
+        mac_address: 00:de:ad:00:01:02
+        ipv6_address: ${IPX_PREFIX}:0000:f001:00de:adff:fe00:0102
+      chain1_9:
+        interface_name: tochain
+        mac_address: 00:de:ad:00:00:01
+        ipv6_address: ${IPX_PREFIX}:0000:f000:00de:adff:fe00:0001
+  hop1_10:
+    <<: *service-ipx-host-mux
+    networks:
+      chain1_9:
+        interface_name: tocore
+        mac_address: 00:de:ad:00:00:02
+        ipv6_address: ${IPX_PREFIX}:0000:f000:00de:adff:fe00:0002
+
+  hop2_1:
+    <<: *service-ipx-host-mux
+    networks:
+      core:
+        interface_name: tocore
+        mac_address: 00:de:ad:ff:ff:02
+        ipv6_address: ${IPX_PREFIX}:0000:ffff:00de:adff:feff:ff02
+      chain2_1:
+        interface_name: tochain
+        mac_address: 00:de:ad:01:80:01
+        ipv6_address: ${IPX_PREFIX}:0000:f180:00de:adff:fe01:8001
+  hop2_2:
+    <<: *service-ipx-host-mux
+    networks:
+      chain2_1:
+        interface_name: tocore
+        mac_address: 00:de:ad:01:80:02
+        ipv6_address: ${IPX_PREFIX}:0000:f180:00de:adff:fe01:8002
+      chain2_2:
+        interface_name: tochain
+        mac_address: 00:de:ad:01:40:01
+        ipv6_address: ${IPX_PREFIX}:0000:f140:00de:adff:fe01:4001
+  hop2_3:
+    <<: *service-ipx-host-mux
+    networks:
+      chain2_2:
+        interface_name: tocore
+        mac_address: 00:de:ad:01:40:02
+        ipv6_address: ${IPX_PREFIX}:0000:f140:00de:adff:fe01:4002
+      chain2_3:
+        interface_name: tochain
+        mac_address: 00:de:ad:01:20:01
+        ipv6_address: ${IPX_PREFIX}:0000:f120:00de:adff:fe01:2001
+  hop2_4:
+    <<: *service-ipx-host-mux
+    networks:
+      chain2_3:
+        interface_name: tocore
+        mac_address: 00:de:ad:01:20:02
+        ipv6_address: ${IPX_PREFIX}:0000:f120:00de:adff:fe01:2002
+      chain2_4:
+        interface_name: tochain
+        mac_address: 00:de:ad:01:10:01
+        ipv6_address: ${IPX_PREFIX}:0000:f110:00de:adff:fe01:1001
+  hop2_5:
+    <<: *service-ipx-host-mux
+    networks:
+      chain2_4:
+        interface_name: tocore
+        mac_address: 00:de:ad:01:10:02
+        ipv6_address: ${IPX_PREFIX}:0000:f110:00de:adff:fe01:1002
+      chain2_5:
+        interface_name: tochain
+        mac_address: 00:de:ad:01:08:01
+        ipv6_address: ${IPX_PREFIX}:0000:f108:00de:adff:fe01:0801
+  hop2_6:
+    <<: *service-ipx-host-mux
+    networks:
+      chain2_5:
+        interface_name: tocore
+        mac_address: 00:de:ad:01:08:02
+        ipv6_address: ${IPX_PREFIX}:0000:f108:00de:adff:fe01:0802
+      chain2_6:
+        interface_name: tochain
+        mac_address: 00:de:ad:01:04:01
+        ipv6_address: ${IPX_PREFIX}:0000:f104:00de:adff:fe01:0401
+  hop2_7:
+    <<: *service-ipx-host-mux
+    networks:
+      chain2_6:
+        interface_name: tocore
+        mac_address: 00:de:ad:01:04:02
+        ipv6_address: ${IPX_PREFIX}:0000:f104:00de:adff:fe01:0402
+      chain2_7:
+        interface_name: tochain
+        mac_address: 00:de:ad:01:02:01
+        ipv6_address: ${IPX_PREFIX}:0000:f102:00de:adff:fe01:0201
+  hop2_8:
+    <<: *service-ipx-host-mux
+    networks:
+      chain2_7:
+        interface_name: tocore
+        mac_address: 00:de:ad:01:02:02
+        ipv6_address: ${IPX_PREFIX}:0000:f102:00de:adff:fe01:0202
+      chain2_8:
+        interface_name: tochain
+        mac_address: 00:de:ad:01:01:01
+        ipv6_address: ${IPX_PREFIX}:0000:f101:00de:adff:fe01:0101
+  hop2_9:
+    <<: *service-ipx-host-mux
+    networks:
+      chain2_8:
+        interface_name: tocore
+        mac_address: 00:de:ad:01:01:02
+        ipv6_address: ${IPX_PREFIX}:0000:f101:00de:adff:fe01:0102
+      chain2_9:
+        interface_name: tochain
+        mac_address: 00:de:ad:01:00:01
+        ipv6_address: ${IPX_PREFIX}:0000:f100:00de:adff:fe01:0001
+  hop2_10:
+    <<: *service-ipx-host-mux
+    networks:
+      chain2_9:
+        interface_name: tocore
+        mac_address: 00:de:ad:01:00:02
+        ipv6_address: ${IPX_PREFIX}:0000:f100:00de:adff:fe01:0002
+
+networks:
+  core:
+    <<: *network-ipx-net
+    ipam:
+      driver: default
+      config:
+        - subnet: ${IPX_PREFIX}:0000:ffff::/64
+          ip_range: ${IPX_PREFIX}:0000:ffff::/64
+  chain1_1:
+    <<: *network-ipx-net
+    ipam:
+      driver: default
+      config:
+        - subnet: ${IPX_PREFIX}:0000:f080::/64
+          ip_range: ${IPX_PREFIX}:0000:f080::/64
+  chain1_2:
+    <<: *network-ipx-net
+    ipam:
+      driver: default
+      config:
+        - subnet: ${IPX_PREFIX}:0000:f040::/64
+          ip_range: ${IPX_PREFIX}:0000:f040::/64
+  chain1_3:
+    <<: *network-ipx-net
+    ipam:
+      driver: default
+      config:
+        - subnet: ${IPX_PREFIX}:0000:f020::/64
+          ip_range: ${IPX_PREFIX}:0000:f020::/64
+  chain1_4:
+    <<: *network-ipx-net
+    ipam:
+      driver: default
+      config:
+        - subnet: ${IPX_PREFIX}:0000:f010::/64
+          ip_range: ${IPX_PREFIX}:0000:f010::/64
+  chain1_5:
+    <<: *network-ipx-net
+    ipam:
+      driver: default
+      config:
+        - subnet: ${IPX_PREFIX}:0000:f008::/64
+          ip_range: ${IPX_PREFIX}:0000:f008::/64
+  chain1_6:
+    <<: *network-ipx-net
+    ipam:
+      driver: default
+      config:
+        - subnet: ${IPX_PREFIX}:0000:f004::/64
+          ip_range: ${IPX_PREFIX}:0000:f004::/64
+  chain1_7:
+    <<: *network-ipx-net
+    ipam:
+      driver: default
+      config:
+        - subnet: ${IPX_PREFIX}:0000:f002::/64
+          ip_range: ${IPX_PREFIX}:0000:f002::/64
+  chain1_8:
+    <<: *network-ipx-net
+    ipam:
+      driver: default
+      config:
+        - subnet: ${IPX_PREFIX}:0000:f001::/64
+          ip_range: ${IPX_PREFIX}:0000:f001::/64
+  chain1_9:
+    <<: *network-ipx-net
+    ipam:
+      driver: default
+      config:
+        - subnet: ${IPX_PREFIX}:0000:f000::/64
+          ip_range: ${IPX_PREFIX}:0000:f000::/64
+  chain2_1:
+    <<: *network-ipx-net
+    ipam:
+      driver: default
+      config:
+        - subnet: ${IPX_PREFIX}:0000:f180::/64
+          ip_range: ${IPX_PREFIX}:0000:f180::/64
+  chain2_2:
+    <<: *network-ipx-net
+    ipam:
+      driver: default
+      config:
+        - subnet: ${IPX_PREFIX}:0000:f140::/64
+          ip_range: ${IPX_PREFIX}:0000:f140::/64
+  chain2_3:
+    <<: *network-ipx-net
+    ipam:
+      driver: default
+      config:
+        - subnet: ${IPX_PREFIX}:0000:f120::/64
+          ip_range: ${IPX_PREFIX}:0000:f120::/64
+  chain2_4:
+    <<: *network-ipx-net
+    ipam:
+      driver: default
+      config:
+        - subnet: ${IPX_PREFIX}:0000:f110::/64
+          ip_range: ${IPX_PREFIX}:0000:f110::/64
+  chain2_5:
+    <<: *network-ipx-net
+    ipam:
+      driver: default
+      config:
+        - subnet: ${IPX_PREFIX}:0000:f108::/64
+          ip_range: ${IPX_PREFIX}:0000:f108::/64
+  chain2_6:
+    <<: *network-ipx-net
+    ipam:
+      driver: default
+      config:
+        - subnet: ${IPX_PREFIX}:0000:f104::/64
+          ip_range: ${IPX_PREFIX}:0000:f104::/64
+  chain2_7:
+    <<: *network-ipx-net
+    ipam:
+      driver: default
+      config:
+        - subnet: ${IPX_PREFIX}:0000:f102::/64
+          ip_range: ${IPX_PREFIX}:0000:f102::/64
+  chain2_8:
+    <<: *network-ipx-net
+    ipam:
+      driver: default
+      config:
+        - subnet: ${IPX_PREFIX}:0000:f101::/64
+          ip_range: ${IPX_PREFIX}:0000:f101::/64
+  chain2_9:
+    <<: *network-ipx-net
+    ipam:
+      driver: default
+      config:
+        - subnet: ${IPX_PREFIX}:0000:f100::/64
+          ip_range: ${IPX_PREFIX}:0000:f100::/64
