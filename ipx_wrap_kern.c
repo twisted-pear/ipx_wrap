@@ -456,13 +456,24 @@ int ipx_wrap_in(struct __sk_buff *ctx)
 		return TC_ACT_SHOT;
 	}
 
-	/* drop invalid propagation packets */
 	if (ipxh->type == PROP_PKT_TYPE) {
+		/* drop invalid propagation packets */
 		if (!is_valid_prop_pkt(ipxh, data_end)) {
 			return TC_ACT_SHOT;
 		}
 
-		// TODO: attach ingress network number
+		__u8 tc = ipxh->tc;
+		__be32 *net_list = (void *) (ipxh + 1);
+
+		/* if there is space remaining, attach the ingress network to
+		 * the list */
+		if (tc < IPX_PROP_TC_MAX) {
+			if (net_list + (tc + 1) > data_end) {
+				return TC_ACT_SHOT;
+			}
+
+			net_list[tc] = ifcfg->network;
+		}
 	} else {
 		fill_incoming_ipx_nets(ipxh, ifcfg->network);
 	}
@@ -623,13 +634,33 @@ int ipx_wrap_out(struct __sk_buff *ctx)
 		/* do not forward propagation packets that already traversed 8
 		 * networks */
 		if (is_prop) {
-			if (ipxh->tc >= IPX_PROP_TC_MAX) {
+			__u8 tc = ipxh->tc;
+			if (tc >= IPX_PROP_TC_MAX) {
 				return TC_ACT_SHOT;
 			}
 
-			// TODO: check ingress network against list
-			// TODO: insert ingress network into list
-			// TODO: check egress network against list
+			__be32 *net_list = (void *) (ipxh + 1);
+			if (net_list + IPX_PROP_TC_MAX > data_end) {
+				return TC_ACT_SHOT;
+			}
+			if (net_list + (tc + 1) > data_end) {
+				return TC_ACT_SHOT;
+			}
+
+			/* the ingress network is already the last net in the
+			 * list, we check that and the egress network against
+			 * all previous entries */
+			__be32 ingress_net = net_list[tc];
+			__be32 egress_net = ifcfg->network;
+			__u8 i;
+			for (i = 0; i < tc && i < IPX_PROP_TC_MAX; i++) {
+				if (ingress_net == net_list[i]) {
+					return TC_ACT_SHOT;
+				}
+				if (egress_net == net_list[i]) {
+					return TC_ACT_SHOT;
+				}
+			}
 		}
 
 		/* increase TC */
