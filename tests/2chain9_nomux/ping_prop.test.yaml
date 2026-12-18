@@ -1,0 +1,678 @@
+include:
+  - ./network.yaml
+
+services:
+  ripd0:
+    image: ipx-host
+    network_mode: "service:hop0"
+    depends_on:
+      hop0:
+        condition: service_healthy
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "ip route add $${IPX_PREFIX}:0000:f000::/56 via ${IPX_PREFIX}:0000:ffff:00de:adff:feff:ff01 && \
+                         ip route add $${IPX_PREFIX}:0000:f100::/56 via ${IPX_PREFIX}:0000:ffff:00de:adff:feff:ff02 && \
+                         tail -f /dev/null"
+
+  ripd1_1:
+    image: ipx-host
+    network_mode: "service:hop1_1"
+    depends_on:
+      hop1_1:
+        condition: service_healthy
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "ip route add $${IPX_PREFIX}:0000:0000::/32 via ${IPX_PREFIX}:0000:ffff:00de:adff:feff:ff02 && \
+                         ip route add $${IPX_PREFIX}:0000:f000::/57 via ${IPX_PREFIX}:0000:f080:00de:adff:fe00:8002 && \
+                         tail -f /dev/null"
+  smc1_1:
+    image: ipx-host
+    network_mode: "service:hop1_1"
+    depends_on:
+      ripd1_1:
+        condition: service_started
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "smcrouted && sleep 0.25 && \
+                         smcroutectl join tocore ff02::${IPX_PREFIX} && \
+                         smcroutectl add tocore ff05::${IPX_PREFIX} tochain && \
+                         tail -f /dev/null"
+  ripd1_2:
+    image: ipx-host
+    network_mode: "service:hop1_2"
+    depends_on:
+      hop1_2:
+        condition: service_healthy
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "ip route add $${IPX_PREFIX}:0000:0000::/32 via ${IPX_PREFIX}:0000:f080:00de:adff:fe00:8001 && \
+                         ip route add $${IPX_PREFIX}:0000:f000::/58 via ${IPX_PREFIX}:0000:f040:00de:adff:fe00:4002 && \
+                         tail -f /dev/null"
+  smc1_2:
+    image: ipx-host
+    network_mode: "service:hop1_2"
+    depends_on:
+      ripd1_2:
+        condition: service_started
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "smcrouted && sleep 0.25 && \
+                         smcroutectl join tocore ff02::${IPX_PREFIX} && \
+                         smcroutectl add tocore ff05::${IPX_PREFIX} tochain && \
+                         tail -f /dev/null"
+  ripd1_3:
+    image: ipx-host
+    network_mode: "service:hop1_3"
+    depends_on:
+      hop1_3:
+        condition: service_healthy
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "ip route add $${IPX_PREFIX}:0000:0000::/32 via ${IPX_PREFIX}:0000:f040:00de:adff:fe00:4001 && \
+                         ip route add $${IPX_PREFIX}:0000:f000::/59 via ${IPX_PREFIX}:0000:f020:00de:adff:fe00:2002 && \
+                         tail -f /dev/null"
+  smc1_3:
+    image: ipx-host
+    network_mode: "service:hop1_3"
+    depends_on:
+      ripd1_3:
+        condition: service_started
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "smcrouted && sleep 0.25 && \
+                         smcroutectl join tocore ff02::${IPX_PREFIX} && \
+                         smcroutectl add tocore ff05::${IPX_PREFIX} tochain && \
+                         tail -f /dev/null"
+  ripd1_4:
+    image: ipx-host
+    network_mode: "service:hop1_4"
+    depends_on:
+      hop1_4:
+        condition: service_healthy
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "ip route add $${IPX_PREFIX}:0000:0000::/32 via ${IPX_PREFIX}:0000:f020:00de:adff:fe00:2001 && \
+                         ip route add $${IPX_PREFIX}:0000:f000::/60 via ${IPX_PREFIX}:0000:f010:00de:adff:fe00:1002 && \
+                         tail -f /dev/null"
+  smc1_4:
+    image: ipx-host
+    network_mode: "service:hop1_4"
+    depends_on:
+      ripd1_4:
+        condition: service_started
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "smcrouted && sleep 0.25 && \
+                         smcroutectl join tocore ff02::${IPX_PREFIX} && \
+                         smcroutectl add tocore ff05::${IPX_PREFIX} tochain && \
+                         tail -f /dev/null"
+  ripd1_5:
+    image: ipx-host
+    network_mode: "service:hop1_5"
+    depends_on:
+      hop1_5:
+        condition: service_healthy
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "ip route add $${IPX_PREFIX}:0000:0000::/32 via ${IPX_PREFIX}:0000:f010:00de:adff:fe00:1001 && \
+                         ip route add $${IPX_PREFIX}:0000:f000::/61 via ${IPX_PREFIX}:0000:f008:00de:adff:fe00:0802 && \
+                         tail -f /dev/null"
+  smc1_5:
+    image: ipx-host
+    network_mode: "service:hop1_5"
+    depends_on:
+      ripd1_5:
+        condition: service_started
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "smcrouted && sleep 0.25 && \
+                         smcroutectl join tocore ff02::${IPX_PREFIX} && \
+                         smcroutectl add tocore ff05::${IPX_PREFIX} tochain && \
+                         tail -f /dev/null"
+  ripd1_6:
+    image: ipx-host
+    network_mode: "service:hop1_6"
+    depends_on:
+      hop1_6:
+        condition: service_healthy
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "ip route add $${IPX_PREFIX}:0000:0000::/32 via ${IPX_PREFIX}:0000:f008:00de:adff:fe00:0801 && \
+                         ip route add $${IPX_PREFIX}:0000:f000::/62 via ${IPX_PREFIX}:0000:f004:00de:adff:fe00:0402 && \
+                         tail -f /dev/null"
+  smc1_6:
+    image: ipx-host
+    network_mode: "service:hop1_6"
+    depends_on:
+      ripd1_6:
+        condition: service_started
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "smcrouted && sleep 0.25 && \
+                         smcroutectl join tocore ff02::${IPX_PREFIX} && \
+                         smcroutectl add tocore ff05::${IPX_PREFIX} tochain && \
+                         tail -f /dev/null"
+  ripd1_7:
+    image: ipx-host
+    network_mode: "service:hop1_7"
+    depends_on:
+      hop1_7:
+        condition: service_healthy
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "ip route add $${IPX_PREFIX}:0000:0000::/32 via ${IPX_PREFIX}:0000:f004:00de:adff:fe00:0401 && \
+                         ip route add $${IPX_PREFIX}:0000:f000::/63 via ${IPX_PREFIX}:0000:f002:00de:adff:fe00:0202 && \
+                         tail -f /dev/null"
+  smc1_7:
+    image: ipx-host
+    network_mode: "service:hop1_7"
+    depends_on:
+      ripd1_7:
+        condition: service_started
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "smcrouted && sleep 0.25 && \
+                         smcroutectl join tocore ff02::${IPX_PREFIX} && \
+                         smcroutectl add tocore ff05::${IPX_PREFIX} tochain && \
+                         tail -f /dev/null"
+  ripd1_8:
+    image: ipx-host
+    network_mode: "service:hop1_8"
+    depends_on:
+      hop1_8:
+        condition: service_healthy
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "ip route add $${IPX_PREFIX}:0000:0000::/32 via ${IPX_PREFIX}:0000:f002:00de:adff:fe00:0201 && \
+                         ip route add $${IPX_PREFIX}:0000:f000::/64 via ${IPX_PREFIX}:0000:f001:00de:adff:fe00:0102 && \
+                         tail -f /dev/null"
+  smc1_8:
+    image: ipx-host
+    network_mode: "service:hop1_8"
+    depends_on:
+      ripd1_8:
+        condition: service_started
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "smcrouted && sleep 0.25 && \
+                         smcroutectl join tocore ff02::${IPX_PREFIX} && \
+                         smcroutectl add tocore ff05::${IPX_PREFIX} tochain && \
+                         tail -f /dev/null"
+  ripd1_9:
+    image: ipx-host
+    network_mode: "service:hop1_9"
+    depends_on:
+      hop1_9:
+        condition: service_healthy
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "ip route add $${IPX_PREFIX}:0000:0000::/32 via ${IPX_PREFIX}:0000:f001:00de:adff:fe00:0101 && \
+                         tail -f /dev/null"
+  pongd1_9:
+    image: ipx-host
+    network_mode: "service:hop1_9"
+    depends_on:
+      ripd1_9:
+        condition: service_started
+    environment:
+      - IPX_PREFIX
+    command: /bin/sh -c "./ipx_wrap_pongd 0x`echo $${IPX_PREFIX} | tr -d ':'`"
+  smc1_9:
+    image: ipx-host
+    network_mode: "service:hop1_9"
+    depends_on:
+      ripd1_9:
+        condition: service_started
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "smcrouted && sleep 0.25 && \
+                         smcroutectl join tocore ff02::${IPX_PREFIX} && \
+                         smcroutectl add tocore ff05::${IPX_PREFIX} tochain && \
+                         tail -f /dev/null"
+  ripd1_10:
+    image: ipx-host
+    network_mode: "service:hop1_10"
+    depends_on:
+      hop1_10:
+        condition: service_healthy
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "ip route add $${IPX_PREFIX}:0000:0000::/32 via ${IPX_PREFIX}:0000:f000:00de:adff:fe00:0001 && \
+                         tail -f /dev/null"
+  pongd1_10:
+    image: ipx-host
+    network_mode: "service:hop1_10"
+    depends_on:
+      ripd1_10:
+        condition: service_started
+    environment:
+      - IPX_PREFIX
+    command: /bin/sh -c "./ipx_wrap_pongd 0x`echo $${IPX_PREFIX} | tr -d ':'`"
+  smc1_10:
+    image: ipx-host
+    network_mode: "service:hop1_10"
+    depends_on:
+      ripd1_10:
+        condition: service_started
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "smcrouted && sleep 0.25 && \
+                         smcroutectl join tocore ff02::${IPX_PREFIX} && \
+                         tail -f /dev/null"
+
+  ripd2_1:
+    image: ipx-host
+    network_mode: "service:hop2_1"
+    depends_on:
+      hop2_1:
+        condition: service_healthy
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "ip route add $${IPX_PREFIX}:0000:0000::/32 via ${IPX_PREFIX}:0000:ffff:00de:adff:feff:ff01 && \
+                         ip route add $${IPX_PREFIX}:0000:f100::/57 via ${IPX_PREFIX}:0000:f180:00de:adff:fe01:8002 && \
+                         tail -f /dev/null"
+  smc2_1:
+    image: ipx-host
+    network_mode: "service:hop2_1"
+    depends_on:
+      ripd2_1:
+        condition: service_started
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "smcrouted && sleep 0.25 && \
+                         smcroutectl join tocore ff02::${IPX_PREFIX} && \
+                         smcroutectl add tocore ff05::${IPX_PREFIX} tochain && \
+                         tail -f /dev/null"
+  ripd2_2:
+    image: ipx-host
+    network_mode: "service:hop2_2"
+    depends_on:
+      hop2_2:
+        condition: service_healthy
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "ip route add $${IPX_PREFIX}:0000:0000::/32 via ${IPX_PREFIX}:0000:f180:00de:adff:fe01:8001 && \
+                         ip route add $${IPX_PREFIX}:0000:f100::/58 via ${IPX_PREFIX}:0000:f140:00de:adff:fe01:4002 && \
+                         tail -f /dev/null"
+  smc2_2:
+    image: ipx-host
+    network_mode: "service:hop2_2"
+    depends_on:
+      ripd2_2:
+        condition: service_started
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "smcrouted && sleep 0.25 && \
+                         smcroutectl join tocore ff02::${IPX_PREFIX} && \
+                         smcroutectl add tocore ff05::${IPX_PREFIX} tochain && \
+                         tail -f /dev/null"
+  ripd2_3:
+    image: ipx-host
+    network_mode: "service:hop2_3"
+    depends_on:
+      hop2_3:
+        condition: service_healthy
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "ip route add $${IPX_PREFIX}:0000:0000::/32 via ${IPX_PREFIX}:0000:f140:00de:adff:fe01:4001 && \
+                         ip route add $${IPX_PREFIX}:0000:f100::/59 via ${IPX_PREFIX}:0000:f120:00de:adff:fe01:2002 && \
+                         tail -f /dev/null"
+  smc2_3:
+    image: ipx-host
+    network_mode: "service:hop2_3"
+    depends_on:
+      ripd2_3:
+        condition: service_started
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "smcrouted && sleep 0.25 && \
+                         smcroutectl join tocore ff02::${IPX_PREFIX} && \
+                         smcroutectl add tocore ff05::${IPX_PREFIX} tochain && \
+                         tail -f /dev/null"
+  ripd2_4:
+    image: ipx-host
+    network_mode: "service:hop2_4"
+    depends_on:
+      hop2_4:
+        condition: service_healthy
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "ip route add $${IPX_PREFIX}:0000:0000::/32 via ${IPX_PREFIX}:0000:f120:00de:adff:fe01:2001 && \
+                         ip route add $${IPX_PREFIX}:0000:f100::/60 via ${IPX_PREFIX}:0000:f110:00de:adff:fe01:1002 && \
+                         tail -f /dev/null"
+  smc2_4:
+    image: ipx-host
+    network_mode: "service:hop2_4"
+    depends_on:
+      ripd2_4:
+        condition: service_started
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "smcrouted && sleep 0.25 && \
+                         smcroutectl join tocore ff02::${IPX_PREFIX} && \
+                         smcroutectl add tocore ff05::${IPX_PREFIX} tochain && \
+                         tail -f /dev/null"
+  ripd2_5:
+    image: ipx-host
+    network_mode: "service:hop2_5"
+    depends_on:
+      hop2_5:
+        condition: service_healthy
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "ip route add $${IPX_PREFIX}:0000:0000::/32 via ${IPX_PREFIX}:0000:f110:00de:adff:fe01:1001 && \
+                         ip route add $${IPX_PREFIX}:0000:f100::/61 via ${IPX_PREFIX}:0000:f108:00de:adff:fe01:0802 && \
+                         tail -f /dev/null"
+  smc2_5:
+    image: ipx-host
+    network_mode: "service:hop2_5"
+    depends_on:
+      ripd2_5:
+        condition: service_started
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "smcrouted && sleep 0.25 && \
+                         smcroutectl join tocore ff02::${IPX_PREFIX} && \
+                         smcroutectl add tocore ff05::${IPX_PREFIX} tochain && \
+                         tail -f /dev/null"
+  ripd2_6:
+    image: ipx-host
+    network_mode: "service:hop2_6"
+    depends_on:
+      hop2_6:
+        condition: service_healthy
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "ip route add $${IPX_PREFIX}:0000:0000::/32 via ${IPX_PREFIX}:0000:f108:00de:adff:fe01:0801 && \
+                         ip route add $${IPX_PREFIX}:0000:f100::/62 via ${IPX_PREFIX}:0000:f104:00de:adff:fe01:0402 && \
+                         tail -f /dev/null"
+  smc2_6:
+    image: ipx-host
+    network_mode: "service:hop2_6"
+    depends_on:
+      ripd2_6:
+        condition: service_started
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "smcrouted && sleep 0.25 && \
+                         smcroutectl join tocore ff02::${IPX_PREFIX} && \
+                         smcroutectl add tocore ff05::${IPX_PREFIX} tochain && \
+                         tail -f /dev/null"
+  ripd2_7:
+    image: ipx-host
+    network_mode: "service:hop2_7"
+    depends_on:
+      hop2_7:
+        condition: service_healthy
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "ip route add $${IPX_PREFIX}:0000:0000::/32 via ${IPX_PREFIX}:0000:f104:00de:adff:fe01:0401 && \
+                         ip route add $${IPX_PREFIX}:0000:f100::/63 via ${IPX_PREFIX}:0000:f102:00de:adff:fe01:0202 && \
+                         tail -f /dev/null"
+  smc2_7:
+    image: ipx-host
+    network_mode: "service:hop2_7"
+    depends_on:
+      ripd2_7:
+        condition: service_started
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "smcrouted && sleep 0.25 && \
+                         smcroutectl join tocore ff02::${IPX_PREFIX} && \
+                         smcroutectl add tocore ff05::${IPX_PREFIX} tochain && \
+                         tail -f /dev/null"
+  ripd2_8:
+    image: ipx-host
+    network_mode: "service:hop2_8"
+    depends_on:
+      hop2_8:
+        condition: service_healthy
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "ip route add $${IPX_PREFIX}:0000:0000::/32 via ${IPX_PREFIX}:0000:f102:00de:adff:fe01:0201 && \
+                         ip route add $${IPX_PREFIX}:0000:f100::/64 via ${IPX_PREFIX}:0000:f101:00de:adff:fe01:0102 && \
+                         tail -f /dev/null"
+  smc2_8:
+    image: ipx-host
+    network_mode: "service:hop2_8"
+    depends_on:
+      ripd2_8:
+        condition: service_started
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "smcrouted && sleep 0.25 && \
+                         smcroutectl join tocore ff02::${IPX_PREFIX} && \
+                         smcroutectl add tocore ff05::${IPX_PREFIX} tochain && \
+                         tail -f /dev/null"
+  ripd2_9:
+    image: ipx-host
+    network_mode: "service:hop2_9"
+    depends_on:
+      hop2_9:
+        condition: service_healthy
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "ip route add $${IPX_PREFIX}:0000:0000::/32 via ${IPX_PREFIX}:0000:f101:00de:adff:fe01:0101 && \
+                         tail -f /dev/null"
+  pongd2_9:
+    image: ipx-host
+    network_mode: "service:hop2_9"
+    depends_on:
+      ripd2_9:
+        condition: service_started
+    environment:
+      - IPX_PREFIX
+    command: /bin/sh -c "./ipx_wrap_pongd 0x`echo $${IPX_PREFIX} | tr -d ':'`"
+  smc2_9:
+    image: ipx-host
+    network_mode: "service:hop2_9"
+    depends_on:
+      ripd2_9:
+        condition: service_started
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "smcrouted && sleep 0.25 && \
+                         smcroutectl join tocore ff02::${IPX_PREFIX} && \
+                         smcroutectl add tocore ff05::${IPX_PREFIX} tochain && \
+                         tail -f /dev/null"
+  ripd2_10:
+    image: ipx-host
+    network_mode: "service:hop2_10"
+    depends_on:
+      hop2_10:
+        condition: service_healthy
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "ip route add $${IPX_PREFIX}:0000:0000::/32 via ${IPX_PREFIX}:0000:f100:00de:adff:fe01:0001 && \
+                         tail -f /dev/null"
+  pongd2_10:
+    image: ipx-host
+    network_mode: "service:hop2_10"
+    depends_on:
+      ripd2_10:
+        condition: service_started
+    environment:
+      - IPX_PREFIX
+    command: /bin/sh -c "./ipx_wrap_pongd 0x`echo $${IPX_PREFIX} | tr -d ':'`"
+  smc2_10:
+    image: ipx-host
+    network_mode: "service:hop2_10"
+    depends_on:
+      ripd2_10:
+        condition: service_started
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "smcrouted && sleep 0.25 && \
+                         smcroutectl join tocore ff02::${IPX_PREFIX} && \
+                         tail -f /dev/null"
+
+  test_runner:
+    image: ipx-host
+    network_mode: "service:hop0"
+    depends_on:
+      ripd0:
+        condition: service_started
+      ripd1_1:
+        condition: service_started
+      ripd1_2:
+        condition: service_started
+      ripd1_3:
+        condition: service_started
+      ripd1_4:
+        condition: service_started
+      ripd1_5:
+        condition: service_started
+      ripd1_6:
+        condition: service_started
+      ripd1_7:
+        condition: service_started
+      ripd1_8:
+        condition: service_started
+      pongd1_9:
+        condition: service_started
+      pongd1_10:
+        condition: service_started
+      ripd2_1:
+        condition: service_started
+      ripd2_2:
+        condition: service_started
+      ripd2_3:
+        condition: service_started
+      ripd2_4:
+        condition: service_started
+      ripd2_5:
+        condition: service_started
+      ripd2_6:
+        condition: service_started
+      ripd2_7:
+        condition: service_started
+      ripd2_8:
+        condition: service_started
+      pongd2_9:
+        condition: service_started
+      pongd2_10:
+        condition: service_started
+    command: bats tests/2chain9_nomux/ping_prop.bats

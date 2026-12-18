@@ -15,7 +15,7 @@ SERVICE_TARGETS = ipx_wrap_ripd ipx_wrap_sapd ipx_wrap_pongd
 MUXER_TARGETS = ipx_wrap_mux
 BPF_OBJ = ipx_wrap_kern.o ipx_wrap_mux_kern.o ipx_wrap_mux_spx_kern.o
 
-INTEGRATION_TEST_GROUPS = basic1 basic2 2chain9
+INTEGRATION_TEST_GROUPS = basic1 basic2 2chain9 2chain9_nomux loop_small
 
 CFLAGS = -Wall -Wextra -I $(LIBBPF_PREFIX)/include/ -O2
 BPF_CFLAGS = -D __BPF_TRACING__ -I $(LIBBPF_PREFIX)/include/ -Wall -Wno-pointer-sign -Wno-compare-distinct-pointer-types -Wno-address-of-packed-member -Wno-missing-declarations -Werror -O2

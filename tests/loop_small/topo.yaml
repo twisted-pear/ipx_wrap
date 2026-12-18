@@ -1,0 +1,46 @@
+services:
+  hop0:
+    <<: *service-ipx-host-mux
+    networks:
+      core:
+        interface_name: tocore
+        mac_address: 00:de:ad:ff:ff:00
+        ipv6_address: ${IPX_PREFIX}:0000:ffff:00de:adff:feff:ff00
+  hop1:
+    <<: *service-ipx-host-mux
+    networks:
+      core:
+        interface_name: tocore
+        mac_address: 00:de:ad:ff:ff:01
+        ipv6_address: ${IPX_PREFIX}:0000:ffff:00de:adff:feff:ff01
+      link:
+        interface_name: tolink
+        mac_address: 00:de:ad:aa:aa:01
+        ipv6_address: ${IPX_PREFIX}:0000:aaaa:00de:adff:feaa:aa01
+  hop2:
+    <<: *service-ipx-host-mux
+    networks:
+      core:
+        interface_name: tocore
+        mac_address: 00:de:ad:ff:ff:02
+        ipv6_address: ${IPX_PREFIX}:0000:ffff:00de:adff:feff:ff02
+      link:
+        interface_name: tolink
+        mac_address: 00:de:ad:aa:aa:02
+        ipv6_address: ${IPX_PREFIX}:0000:aaaa:00de:adff:feaa:aa02
+
+networks:
+  core:
+    <<: *network-ipx-net
+    ipam:
+      driver: default
+      config:
+        - subnet: ${IPX_PREFIX}:0000:ffff::/64
+          ip_range: ${IPX_PREFIX}:0000:ffff::/64
+  link:
+    <<: *network-ipx-net
+    ipam:
+      driver: default
+      config:
+        - subnet: ${IPX_PREFIX}:0000:aaaa::/64
+          ip_range: ${IPX_PREFIX}:0000:aaaa::/64

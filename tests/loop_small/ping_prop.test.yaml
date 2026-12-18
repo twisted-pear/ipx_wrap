@@ -1,0 +1,128 @@
+include:
+  - ./network.yaml
+
+services:
+  ripd0:
+    image: ipx-host
+    network_mode: "service:hop0"
+    depends_on:
+      hop0:
+        condition: service_healthy
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "./ipx_wrap_ripd 0x`echo $${IPX_PREFIX} | tr -d ':'`"
+  pongd0:
+    image: ipx-host
+    network_mode: "service:hop0"
+    depends_on:
+      ripd0:
+        condition: service_started
+    environment:
+      - IPX_PREFIX
+    command: /bin/sh -c "./ipx_wrap_pongd 0x`echo $${IPX_PREFIX} | tr -d ':'`"
+  smc0:
+    image: ipx-host
+    network_mode: "service:hop0"
+    depends_on:
+      ripd0:
+        condition: service_started
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "smcrouted && sleep 0.25 && \
+                         smcroutectl join tocore ff02::${IPX_PREFIX} && \
+                         tail -f /dev/null"
+  ripd1:
+    image: ipx-host
+    network_mode: "service:hop1"
+    depends_on:
+      hop1:
+        condition: service_healthy
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "./ipx_wrap_ripd 0x`echo $${IPX_PREFIX} | tr -d ':'`"
+  pongd1:
+    image: ipx-host
+    network_mode: "service:hop1"
+    depends_on:
+      ripd1:
+        condition: service_started
+    environment:
+      - IPX_PREFIX
+    command: /bin/sh -c "./ipx_wrap_pongd 0x`echo $${IPX_PREFIX} | tr -d ':'`"
+  smc1:
+    image: ipx-host
+    network_mode: "service:hop1"
+    depends_on:
+      ripd1:
+        condition: service_started
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "smcrouted && sleep 0.25 && \
+                         smcroutectl join tocore ff02::${IPX_PREFIX} && \
+                         smcroutectl join tolink ff02::${IPX_PREFIX} && \
+                         smcroutectl add tocore ff05::${IPX_PREFIX} tolink && \
+                         smcroutectl add tolink ff05::${IPX_PREFIX} tocore && \
+                         tail -f /dev/null"
+
+  ripd2:
+    image: ipx-host
+    network_mode: "service:hop2"
+    depends_on:
+      hop2:
+        condition: service_healthy
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "./ipx_wrap_ripd 0x`echo $${IPX_PREFIX} | tr -d ':'`"
+  pongd2:
+    image: ipx-host
+    network_mode: "service:hop2"
+    depends_on:
+      ripd2:
+        condition: service_started
+    environment:
+      - IPX_PREFIX
+    command: /bin/sh -c "./ipx_wrap_pongd 0x`echo $${IPX_PREFIX} | tr -d ':'`"
+  smc2:
+    image: ipx-host
+    network_mode: "service:hop2"
+    depends_on:
+      ripd2:
+        condition: service_started
+    environment:
+      - IPX_PREFIX
+    cap_add:
+      - NET_ADMIN
+    user: root
+    command: /bin/sh -c "smcrouted && sleep 0.25 && \
+                         smcroutectl join tocore ff02::${IPX_PREFIX} && \
+                         smcroutectl join tolink ff02::${IPX_PREFIX} && \
+                         smcroutectl add tocore ff05::${IPX_PREFIX} tolink && \
+                         smcroutectl add tolink ff05::${IPX_PREFIX} tocore && \
+                         tail -f /dev/null"
+
+  test_runner:
+    image: ipx-host
+    network_mode: "service:hop0"
+    depends_on:
+      pongd0:
+        condition: service_started
+      pongd1:
+        condition: service_started
+      pongd2:
+        condition: service_started
+    command: bats tests/loop_small/ping_prop.bats
